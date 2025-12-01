@@ -4,3 +4,15 @@ obj/
 *.suo
 .vs/
 *.log
+
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.env
+.venv
+Services/Trade/python_api/__pycache__/
