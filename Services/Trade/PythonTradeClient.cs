@@ -32,9 +32,9 @@ public class PythonTradeClient
                 base_type = item.BaseType,
                 rarity = item.Rarity,
                 item_level = item.ItemLevel,
-                quality = item.Quality,
-                sockets = item.Sockets?.Count,
-                corrupted = item.IsCorrupted
+                quality = (int?)null,  // Not available in Item model yet
+                sockets = (int?)null,  // Not available in Item model yet
+                corrupted = false      // Not available in Item model yet
             });
             
             var processInfo = new ProcessStartInfo
