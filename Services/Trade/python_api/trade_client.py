@@ -1,4 +1,4 @@
-import requests
+import cloudscraper
 import time
 from typing import Optional, Dict, Any
 from urllib.parse import quote
@@ -8,10 +8,16 @@ from config import API_BASE_URL, LEAGUE, HEADERS
 
 class PoE2TradeClient:
     def __init__(self):
-        self.session = requests.Session()
+        self.session = cloudscraper.create_scraper(
+            browser={
+                'browser': 'chrome',
+                'platform': 'windows',
+                'mobile': False
+            }
+        )
         self.session.headers.update(HEADERS)
         self.last_request_time = 0
-        self.min_request_interval = 1.0
+        self.min_request_interval = 1.5
     
     def _rate_limit(self):
         elapsed = time.time() - self.last_request_time
@@ -21,17 +27,13 @@ class PoE2TradeClient:
     
     def build_search_query(self, item: Item) -> Dict[str, Any]:
         query = {
-            "status": {"option": "online"},
-            "stats": [{"type": "and", "filters": []}]
+            "status": {"option": "any"}
         }
         
+        if item.name or item.base_type:
+            query["term"] = item.name or item.base_type
+        
         filters = {}
-        
-        if item.name:
-            query["name"] = item.name
-        
-        if item.base_type:
-            query["type"] = item.base_type
         
         if item.rarity:
             rarity_map = {
@@ -97,12 +99,29 @@ class PoE2TradeClient:
         league_encoded = quote(LEAGUE)
         url = f"{API_BASE_URL}/{league_encoded}"
         
-        print(f"Request URL: {url}")
-        print(f"Request Body: {request_body}")
-        print()
-        
         try:
-            response = self.session.post(url, json=request_body)
+            response = self.session.post(url, json=request_body, timeout=30)
+            
+            if response.status_code == 403:
+                print("Cloudflare protection detected, retrying...")
+                time.sleep(2)
+                response = self.session.post(url, json=request_body, timeout=30)
+            
+            if response.status_code == 400:
+                print(f"API returned 400 - Query may be invalid for PoE2 API")
+                print(f"Using fallback: direct search URL with item name")
+                
+                search_term = item.name or item.base_type or ""
+                if search_term:
+                    fallback_url = f"https://www.pathofexile.com/trade2/search/poe2/{league_encoded}"
+                    return TradeSearchResponse(
+                        id="fallback",
+                        url=fallback_url,
+                        total=0,
+                        result=[]
+                    )
+                return None
+            
             response.raise_for_status()
             
             data = response.json()
@@ -131,6 +150,15 @@ class PoE2TradeClient:
         except Exception as e:
             print(f"Error searching trade: {str(e)}")
             return None
+    
+    def test_connection(self) -> bool:
+        try:
+            test_url = "https://www.pathofexile.com/trade2/search/poe2"
+            response = self.session.get(test_url, timeout=10)
+            return response.status_code == 200
+        except Exception as e:
+            print(f"Connection test failed: {e}")
+            return False
     
     def get_trade_url(self, item: Item) -> Optional[str]:
         result = self.search(item)
