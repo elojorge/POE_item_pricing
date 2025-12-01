@@ -1,6 +1,7 @@
 import cloudscraper
 import requests
 import time
+import sys
 from typing import Optional, Dict, Any
 from urllib.parse import quote
 from models import Item, TradeSearchRequest, TradeSearchResponse
@@ -104,17 +105,15 @@ class PoE2TradeClient:
             try:
                 response = self.session.post(url, json=request_body, timeout=30)
                 
-                # Handle Cloudflare protection
                 if response.status_code == 403:
-                    print(f"Cloudflare protection detected (attempt {retry_count + 1}/{max_retries})")
+                    sys.stderr.write(f"Cloudflare protection detected (attempt {retry_count + 1}/{max_retries})\n")
                     retry_count += 1
-                    time.sleep(2 * retry_count)  # Exponential backoff
+                    time.sleep(2 * retry_count)
                     continue
                 
-                # Handle invalid query (400) - use fallback
                 if response.status_code == 400:
-                    print(f"API returned 400 - Query may be invalid for PoE2 API")
-                    print(f"Using fallback: direct search URL with item name")
+                    sys.stderr.write(f"API returned 400 - Query may be invalid for PoE2 API\n")
+                    sys.stderr.write(f"Using fallback: direct search URL with item name\n")
                     
                     search_term = item.name or item.base_type or ""
                     if search_term:
@@ -127,10 +126,8 @@ class PoE2TradeClient:
                         )
                     return None
                 
-                # Raise for other HTTP errors
                 response.raise_for_status()
                 
-                # Parse successful response
                 data = response.json()
                 
                 search_id = data.get("id")
@@ -149,30 +146,29 @@ class PoE2TradeClient:
             except requests.exceptions.HTTPError as e:
                 if e.response.status_code == 429:
                     retry_after = int(e.response.headers.get("Retry-After", "60"))
-                    print(f"Rate limited. Waiting {retry_after} seconds (attempt {retry_count + 1}/{max_retries})")
+                    sys.stderr.write(f"Rate limited. Waiting {retry_after} seconds (attempt {retry_count + 1}/{max_retries})\n")
                     time.sleep(retry_after)
                     retry_count += 1
                     continue
                 else:
-                    print(f"HTTP Error: {e.response.status_code} - {e.response.text}")
+                    sys.stderr.write(f"HTTP Error: {e.response.status_code} - {e.response.text}\n")
                     retry_count += 1
                     time.sleep(2 * retry_count)  # Exponential backoff
                     continue
             
             except requests.exceptions.Timeout:
-                print(f"Request timeout (attempt {retry_count + 1}/{max_retries})")
+                sys.stderr.write(f"Request timeout (attempt {retry_count + 1}/{max_retries})\n")
                 retry_count += 1
                 time.sleep(2 * retry_count)
                 continue
             
             except Exception as e:
-                print(f"Error searching trade: {str(e)}")
+                sys.stderr.write(f"Error searching trade: {str(e)}\n")
                 retry_count += 1
                 time.sleep(2 * retry_count)
                 continue
         
-        # All retries exhausted
-        print(f"All {max_retries} retry attempts failed")
+        sys.stderr.write(f"All {max_retries} retry attempts failed\n")
         return None
     
     def test_connection(self) -> bool:
@@ -181,7 +177,7 @@ class PoE2TradeClient:
             response = self.session.get(test_url, timeout=10)
             return response.status_code == 200
         except Exception as e:
-            print(f"Connection test failed: {e}")
+            sys.stderr.write(f"Connection test failed: {e}\n")
             return False
     
     def get_trade_url(self, item: Item) -> Optional[str]:

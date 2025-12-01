@@ -71,6 +71,10 @@ public class ItemParser : IItemParser
         {
             item.Rarity = line.Substring(8).Trim();
         }
+        else if (line.StartsWith("Item Class:", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
         else if (string.IsNullOrEmpty(item.Name))
         {
             item.Name = line.Trim();

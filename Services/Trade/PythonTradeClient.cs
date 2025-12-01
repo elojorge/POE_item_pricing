@@ -32,10 +32,13 @@ public class PythonTradeClient
                 base_type = item.BaseType,
                 rarity = item.Rarity,
                 item_level = item.ItemLevel,
-                quality = (int?)null,  // Not available in Item model yet
-                sockets = (int?)null,  // Not available in Item model yet
-                corrupted = false      // Not available in Item model yet
+                quality = (int?)null,
+                sockets = (int?)null,
+                corrupted = false
             });
+            
+            _log.Info($"Calling Python with item: {item.Name}");
+            _log.Info($"Item JSON: {itemJson}");
             
             var processInfo = new ProcessStartInfo
             {
@@ -48,6 +51,8 @@ public class PythonTradeClient
                 WorkingDirectory = _pythonScriptPath
             };
             
+            _log.Info($"Python command: {processInfo.FileName} {processInfo.Arguments}");
+            
             using var process = Process.Start(processInfo);
             if (process == null)
             {
@@ -59,13 +64,22 @@ public class PythonTradeClient
             var error = process.StandardError.ReadToEnd();
             process.WaitForExit();
             
+            _log.Info($"Python exit code: {process.ExitCode}");
+            _log.Info($"Python output: {output}");
+            if (!string.IsNullOrEmpty(error))
+                _log.Info($"Python stderr: {error}");
+            
             if (process.ExitCode != 0)
             {
                 _log.Error($"Python script failed: {error}");
                 return null;
             }
             
-            var result = JsonSerializer.Deserialize<TradeApiResponse>(output);
+            var result = JsonSerializer.Deserialize<TradeApiResponse>(output, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+            _log.Info($"Trade URL generated: {result?.Url}");
             return result?.Url;
         }
         catch (Exception ex)
