@@ -191,6 +191,10 @@ public partial class OverlayWindow : Window
         {
             foreach (var mod in item.ImplicitMods)
             {
+                if (!string.IsNullOrEmpty(mod.Metadata))
+                {
+                    AddTextBlock(stackPanel, mod.Metadata, Colors.Gray, 10);
+                }
                 AddTextBlock(stackPanel, mod.RawText, Colors.LightBlue, 12);
             }
             AddSeparator(stackPanel);
@@ -200,7 +204,15 @@ public partial class OverlayWindow : Window
         {
             foreach (var mod in item.ExplicitMods)
             {
-                AddTextBlock(stackPanel, mod.RawText, Colors.LightSkyBlue, 12);
+                if (!string.IsNullOrEmpty(mod.Metadata))
+                {
+                    AddTextBlock(stackPanel, mod.Metadata, Colors.Gray, 10);
+                }
+                
+                // Determinar cor e tamanho baseado em sufixos especiais
+                Color modColor = GetModColor(mod.RawText);
+                int fontSize = GetModFontSize(mod.RawText);
+                AddTextBlock(stackPanel, mod.RawText, modColor, fontSize);
             }
         }
 
@@ -293,14 +305,22 @@ public partial class OverlayWindow : Window
             {
                 text += "\n";
                 foreach (var mod in item.ImplicitMods)
+                {
+                    if (!string.IsNullOrEmpty(mod.Metadata))
+                        text += $"{mod.Metadata}\n";
                     text += $"{mod.RawText}\n";
+                }
             }
 
             if (item.ExplicitMods.Count > 0)
             {
                 text += "\n";
                 foreach (var mod in item.ExplicitMods)
+                {
+                    if (!string.IsNullOrEmpty(mod.Metadata))
+                        text += $"{mod.Metadata}\n";
                     text += $"{mod.RawText}\n";
+                }
             }
 
             System.Windows.Clipboard.SetText(text);
@@ -347,5 +367,43 @@ public partial class OverlayWindow : Window
             "currency" => Colors.Gold,
             _ => Colors.Gray
         };
+    }
+
+    private Color GetModColor(string modText)
+    {
+        var lowerText = modText.ToLower();
+        
+        // Corrupted - Vermelho
+        if (lowerText.Contains("corrupted"))
+            return Color.FromRgb(210, 0, 0);
+        
+        // Enchant - Branco
+        if (lowerText.Contains("(enchant)"))
+            return Colors.White;
+        
+        // Rune - Azul escuro
+        if (lowerText.Contains("(rune)"))
+            return Color.FromRgb(100, 149, 237); // CornflowerBlue
+        
+        // Desecrated - Verde
+        if (lowerText.Contains("(desecrated)"))
+            return Color.FromRgb(34, 139, 34); // ForestGreen
+        
+        // Padrão - Azul claro
+        return Colors.LightSkyBlue;
+    }
+
+    private int GetModFontSize(string modText)
+    {
+        var lowerText = modText.ToLower();
+        
+        // Se tiver (enchant), (rune) ou (desecrated) - tamanho 11
+        if (lowerText.Contains("(enchant)") || 
+            lowerText.Contains("(rune)") || 
+            lowerText.Contains("(desecrated)"))
+            return 11;
+        
+        // Mods normais - tamanho 13 (levemente maior que o original 12)
+        return 13;
     }
 }

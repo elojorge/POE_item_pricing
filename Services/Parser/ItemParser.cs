@@ -25,6 +25,7 @@ public class ItemParser : IItemParser
 
             var section = ParseSection.Header;
             var currentModType = ModType.Implicit;
+            var pendingModMetadata = ""; // Store { Prefix/Suffix Modifier } info
 
             foreach (var line in lines)
             {
@@ -32,6 +33,7 @@ public class ItemParser : IItemParser
                 if (line.StartsWith("--------"))
                 {
                     section = NextSection(section, ref currentModType);
+                    pendingModMetadata = ""; // Reset metadata on section change
                     continue;
                 }
 
@@ -50,7 +52,23 @@ public class ItemParser : IItemParser
                         ParseRequirement(line, item);
                         break;
                     case ParseSection.Mods:
-                        ParseMod(line, item, currentModType);
+                        // Check if this is metadata line like { Prefix Modifier "..." }
+                        if (line.Trim().StartsWith("{"))
+                        {
+                            // Store for next mod
+                            pendingModMetadata = line.Trim();
+                            _log.Info($"Captured metadata: {pendingModMetadata}");
+                        }
+                        else
+                        {
+                            // This is actual mod line
+                            ParseMod(line, item, currentModType, pendingModMetadata);
+                            if (!string.IsNullOrEmpty(pendingModMetadata))
+                            {
+                                _log.Info($"Applied metadata to mod: {line.Trim()}");
+                            }
+                            pendingModMetadata = ""; // Clear after use
+                        }
                         break;
                 }
             }
@@ -133,12 +151,13 @@ public class ItemParser : IItemParser
         }
     }
 
-    private void ParseMod(string line, Item item, ModType modType)
+    private void ParseMod(string line, Item item, ModType modType, string metadata = "")
     {
         var mod = new ModLine
         {
             Type = modType,
-            RawText = line.Trim()
+            RawText = line.Trim(),
+            Metadata = metadata // Store prefix/suffix info
         };
 
         var numbers = Regex.Matches(line, @"[-+]?\d+(?:\.\d+)?")

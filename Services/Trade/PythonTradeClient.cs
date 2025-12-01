@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using PoE2Inspector.Domain;
 using PoE2Inspector.Services.Logging;
@@ -34,10 +35,22 @@ public class PythonTradeClient
                 item_level = item.ItemLevel,
                 quality = (int?)null,
                 sockets = (int?)null,
-                corrupted = false
+                corrupted = false,
+                explicit_mods = item.ExplicitMods.Select(m => m.RawText).ToList(),
+                implicit_mods = item.ImplicitMods.Select(m => m.RawText).ToList()
             });
             
             _log.Info($"Calling Python with item: {item.Name}");
+            _log.Info($"ExplicitMods count: {item.ExplicitMods.Count}");
+            _log.Info($"ImplicitMods count: {item.ImplicitMods.Count}");
+            foreach (var mod in item.ExplicitMods)
+            {
+                _log.Info($"  Explicit: {mod.RawText}");
+            }
+            foreach (var mod in item.ImplicitMods)
+            {
+                _log.Info($"  Implicit: {mod.RawText}");
+            }
             _log.Info($"Item JSON: {itemJson}");
             
             var processInfo = new ProcessStartInfo

@@ -27,16 +27,95 @@ class PoE2TradeClient:
             time.sleep(self.min_request_interval - elapsed)
         self.last_request_time = time.time()
     
+    def map_mod_to_stat_filter(self, mod_text: str) -> Optional[Dict[str, Any]]:
+        """
+        Map mod text to stat filter for PoE2 Trade API
+        
+        Returns dict with 'id' and 'value' for stats array filters
+        Example: "+50 to Maximum Life" -> {"id": "pseudo.pseudo_total_life", "value": {"min": 50}}
+        """
+        if not mod_text:
+            return None
+        
+        mod_lower = mod_text.lower()
+        
+        # Common stat ID mappings (pseudo stats preferred as they're more general)
+        stat_mappings = {
+            # Life
+            "maximum life": "pseudo.pseudo_total_life",
+            "to maximum life": "pseudo.pseudo_total_life",
+            "life regeneration": "explicit.stat_3325883026",
+            
+            # Mana
+            "maximum mana": "pseudo.pseudo_total_mana",
+            "to maximum mana": "pseudo.pseudo_total_mana",
+            "mana regeneration": "explicit.stat_789117908",
+            
+            # Energy Shield
+            "maximum energy shield": "pseudo.pseudo_total_energy_shield",
+            "to maximum energy shield": "pseudo.pseudo_total_energy_shield",
+            "increased energy shield": "pseudo.pseudo_increased_energy_shield",
+            
+            # Resistances (pseudo stats sum all sources)
+            "cold resistance": "pseudo.pseudo_total_cold_resistance",
+            "fire resistance": "pseudo.pseudo_total_fire_resistance",
+            "lightning resistance": "pseudo.pseudo_total_lightning_resistance",
+            
+            # Damage - Spell
+            "increased spell damage": "explicit.stat_2974417149",
+            "increased cold damage": "explicit.stat_3291658075",
+            "increased fire damage": "explicit.stat_3962278098",
+            "increased lightning damage": "explicit.stat_1133016593",
+            
+            # Damage - Physical/Attack
+            "increased physical damage": "explicit.stat_1509134228",
+            "physical damage to attacks": "explicit.stat_3032590688",
+            
+            # Cast/Attack Speed
+            "increased cast speed": "explicit.stat_2891184298",
+            "increased attack speed": "explicit.stat_210067635",
+            
+            # Critical
+            "increased critical hit chance": "explicit.stat_737908626",
+            "critical hit chance for spells": "explicit.stat_737908626",
+        }
+        
+        # Find matching stat ID
+        stat_id = None
+        for key, id_value in stat_mappings.items():
+            if key in mod_lower:
+                stat_id = id_value
+                break
+        
+        if not stat_id:
+            return None
+        
+        # Extract numeric value from mod text
+        import re
+        numbers = re.findall(r'[-+]?\d+(?:\.\d+)?', mod_text)
+        
+        if not numbers:
+            # No value found, search for any item with this stat
+            return {"id": stat_id}
+        
+        # Use first number as min value
+        value = float(numbers[0])
+        
+        return {
+            "id": stat_id,
+            "value": {"min": int(value)}
+        }
+    
     def build_search_query(self, item: Item) -> Dict[str, Any]:
         """
-        Build MVP1 query: name OR type, rarity, stats array
+        Build query: name OR type, rarity, stats (explicit/implicit mods)
         
         IMPORTANT NOTES:
         - Using name AND type together causes 400 "Unknown item base type" error
         - For Uniques: use name only (e.g., "name": "Slitherpinch")
         - For Rares/Magic: use type only (e.g., "type": "Ashen Staff")
         - Base type names must match exactly from /api/trade2/data/items
-        - stats array with empty filters is required for compatibility
+        - Mods are mapped to stat IDs for filtering
         """
         query = {
             "status": {"option": "online"}
@@ -54,8 +133,26 @@ class PoE2TradeClient:
             # Fallback: if only name is provided
             query["name"] = item.name
         
-        # Add stats array (required, even if empty)
-        query["stats"] = [{"type": "and", "filters": []}]
+        # Process mods to stat filters
+        stat_filters = []
+        
+        # Process explicit mods
+        for mod_text in item.explicit_mods:
+            filter_dict = self.map_mod_to_stat_filter(mod_text)
+            if filter_dict:
+                stat_filters.append(filter_dict)
+        
+        # Process implicit mods
+        for mod_text in item.implicit_mods:
+            filter_dict = self.map_mod_to_stat_filter(mod_text)
+            if filter_dict:
+                stat_filters.append(filter_dict)
+        
+        # Add stats array (required)
+        if stat_filters:
+            query["stats"] = [{"type": "and", "filters": stat_filters}]
+        else:
+            query["stats"] = [{"type": "and", "filters": []}]
         
         # Initialize filters
         filters = {}

@@ -16,4 +16,5 @@ public class ModLine
     public string RawText { get; set; } = string.Empty;
     public string Template { get; set; } = string.Empty;
     public double[] Values { get; set; } = Array.Empty<double>();
+    public string Metadata { get; set; } = string.Empty; // Stores { Prefix/Suffix Modifier } info
 }

@@ -11,6 +11,14 @@ def main():
     try:
         item_data = json.loads(sys.argv[1])
         
+        # Debug: log item recebido
+        sys.stderr.write(f"DEBUG: Item recebido do C#:\n")
+        sys.stderr.write(f"  Name: {item_data.get('name')}\n")
+        sys.stderr.write(f"  Base: {item_data.get('base_type')}\n")
+        sys.stderr.write(f"  Rarity: {item_data.get('rarity')}\n")
+        sys.stderr.write(f"  Explicit Mods: {item_data.get('explicit_mods', [])}\n")
+        sys.stderr.write(f"  Implicit Mods: {item_data.get('implicit_mods', [])}\n")
+        
         item = Item(
             name=item_data.get("name"),
             base_type=item_data.get("base_type"),
@@ -18,7 +26,9 @@ def main():
             item_level=item_data.get("item_level"),
             quality=item_data.get("quality"),
             sockets=item_data.get("sockets"),
-            corrupted=item_data.get("corrupted", False)
+            corrupted=item_data.get("corrupted", False),
+            explicit_mods=item_data.get("explicit_mods", []),
+            implicit_mods=item_data.get("implicit_mods", [])
         )
         
         client = PoE2TradeClient()
